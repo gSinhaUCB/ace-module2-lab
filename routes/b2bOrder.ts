@@ -17,6 +17,25 @@ export function b2bOrder () {
   return ({ body }: Request, res: Response, next: NextFunction) => {
     if (utils.isChallengeEnabled(challenges.rceChallenge) || utils.isChallengeEnabled(challenges.rceOccupyChallenge)) {
       const orderLinesData = body.orderLinesData || ''
+      const orderLinesStr = typeof orderLinesData === 'string' ? orderLinesData : String(orderLinesData)
+
+      // Validate input to prevent Remote Code Execution
+      const blacklistWords = [
+        'constructor', 'prototype', 'process', 'require',
+        'global', 'function', 'module', 'exec', 'spawn', 'child_process',
+        'this', 'eval', 'window', 'document', 'import', 'reflect', 'proxy', '__'
+      ]
+      const blacklistChars = ['[', ']', '\'', '"', '`', '\\', '$']
+
+      const lowercaseInput = orderLinesStr.toLowerCase()
+      const isMalicious = blacklistWords.some(word => lowercaseInput.includes(word)) ||
+                          blacklistChars.some(char => orderLinesStr.includes(char))
+
+      if (isMalicious) {
+        res.status(400).json({ error: 'Invalid input pattern detected' })
+        return
+      }
+
       try {
         const sandbox = { safeEval, orderLinesData }
         vm.createContext(sandbox)
